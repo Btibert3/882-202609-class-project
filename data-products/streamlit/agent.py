@@ -1,0 +1,190 @@
+# agent.py — LangGraph data agent with SQL + transcript search tools
+
+import re
+import pandas as pd
+import streamlit as st
+from google.cloud import bigquery
+from google import genai
+from google.genai import types
+from langchain_google_vertexai import ChatVertexAI
+from langchain_core.tools import tool
+from langgraph.prebuilt import create_react_agent
+
+PROJECT_ID  = "btibert-ba882-fall26"
+REGION      = "us-central1"
+MARTS       = f"{PROJECT_ID}.dev_autoelite_marts"
+EMBED_TABLE = f"`{PROJECT_ID}.dev_autoelite_ai_datasets.call_transcript_embeddings`"
+EMBED_MODEL = "text-embedding-005"
+
+bq_client = bigquery.Client(project=PROJECT_ID)
+ai_client = genai.Client(vertexai=True, project=PROJECT_ID, location=REGION)
+
+# Schema context handed to the SQL-writing tool so the model knows what exists
+MARTS_SCHEMA = """
+BigQuery dataset: dev_autoelite_marts
+
+Tables:
+  fct_order_items(order_item_id, order_id, order_date, order_status,
+                  customer_id, customer_first_name, customer_last_name, customer_state,
+                  rep_id, rep_first_name, rep_last_name,
+                  product_id, product_name,
+                  quantity, unit_price, line_total)
+
+  dim_customers(customer_id, first_name, last_name, email, phone, state)
+  dim_products(product_id, product_name, product_description, is_active)
+  dim_reps(rep_id, first_name, last_name, email, region)
+
+Write standard SQL. Always qualify table names as `{PROJECT_ID}.dev_autoelite_marts.<table>`.
+Return only the SQL — no explanation, no markdown fences.
+""".format(PROJECT_ID=PROJECT_ID)
+
+
+# ------------------------------------------------------------------------------
+# Tools
+# ------------------------------------------------------------------------------
+
+@tool
+def query_database(question: str) -> str:
+    """Answer a business question by writing and running SQL against the AutoElite
+    marts layer in BigQuery. Returns the result as a markdown table.
+    Use this for questions about orders, revenue, products, customers, or sales reps."""
+    prompt = f"""You are a BigQuery SQL expert. Write a SQL query to answer the question below.
+
+{MARTS_SCHEMA}
+
+Question: {question}
+
+SQL:"""
+    resp = ai_client.models.generate_content(
+        model="gemini-2.0-flash", contents=prompt
+    )
+    sql = re.sub(r"```(?:sql)?|```", "", resp.text).strip()
+
+    try:
+        df = bq_client.query(sql).to_dataframe()
+        # stash in session state so the UI can render it
+        st.session_state.setdefault("agent_dataframes", []).append(
+            {"question": question, "sql": sql, "df": df}
+        )
+        return df.to_markdown(index=False)
+    except Exception as e:
+        return f"SQL execution error: {e}\n\nGenerated SQL:\n{sql}"
+
+
+@tool
+def search_transcripts(question: str) -> str:
+    """Search AutoElite call transcripts semantically and return relevant excerpts.
+    Use this for questions about customer conversations, objections, rep behaviour,
+    complaints, or anything that would be found in a sales call."""
+    resp = ai_client.models.embed_content(
+        model=EMBED_MODEL,
+        contents=[question],
+        config=types.EmbedContentConfig(task_type="RETRIEVAL_QUERY"),
+    )
+    vec = resp.embeddings[0].values
+    vec_literal = "[" + ", ".join(str(v) for v in vec) + "]"
+
+    sql = f"""
+        SELECT base.transcript_id, base.transcript_text, distance
+        FROM VECTOR_SEARCH(
+            TABLE {EMBED_TABLE},
+            'embedding',
+            (SELECT {vec_literal} AS embedding),
+            top_k => 5,
+            distance_type => 'COSINE'
+        )
+        ORDER BY distance ASC
+    """
+    rows = bq_client.query(sql).to_dataframe().to_dict("records")
+    return "\n\n---\n\n".join(
+        f"[Transcript {r['transcript_id']}]\n{r['transcript_text'][:1500]}"
+        for r in rows
+    )
+
+
+# ------------------------------------------------------------------------------
+# LangGraph agent
+# ------------------------------------------------------------------------------
+
+@st.cache_resource
+def get_agent():
+    llm = ChatVertexAI(
+        model="gemini-2.0-flash",
+        project=PROJECT_ID,
+        location=REGION,
+    )
+    return create_react_agent(llm, tools=[query_database, search_transcripts])
+
+
+# ------------------------------------------------------------------------------
+# UI
+# ------------------------------------------------------------------------------
+
+st.title("AI Data Agent")
+st.caption(
+    "A LangGraph agent with two tools: **query_database** (Text-to-SQL → BigQuery) "
+    "and **search_transcripts** (RAG over call transcripts). "
+    "The agent decides which tool(s) to call based on your question."
+)
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "agent_dataframes" not in st.session_state:
+    st.session_state.agent_dataframes = []
+
+# render chat history
+for msg in st.session_state.messages:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
+
+# render any dataframes / charts produced this session
+for item in st.session_state.agent_dataframes:
+    with st.expander(f"Query result: {item['question']}", expanded=False):
+        st.code(item["sql"], language="sql")
+        st.dataframe(item["df"], use_container_width=True)
+        numeric_cols = item["df"].select_dtypes("number").columns.tolist()
+        str_cols     = item["df"].select_dtypes("object").columns.tolist()
+        if numeric_cols and str_cols:
+            st.bar_chart(item["df"].set_index(str_cols[0])[numeric_cols[0]])
+
+if prompt := st.chat_input("Ask anything about AutoElite data or call transcripts..."):
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.markdown(prompt)
+
+    with st.chat_message("assistant"):
+        agent    = get_agent()
+        response = agent.invoke({"messages": [("human", prompt)]})
+
+        # show tool call steps
+        steps = []
+        for msg in response["messages"]:
+            role = getattr(msg, "type", "")
+            if role == "tool":
+                steps.append(f"**Tool `{msg.name}` called** — result snippet: {str(msg.content)[:300]}…")
+            elif hasattr(msg, "tool_calls") and msg.tool_calls:
+                for tc in msg.tool_calls:
+                    steps.append(f"**Agent calling tool:** `{tc['name']}` with args `{tc['args']}`")
+
+        if steps:
+            with st.expander("Agent steps", expanded=False):
+                for s in steps:
+                    st.markdown(s)
+
+        final = response["messages"][-1].content
+        st.markdown(final)
+        st.session_state.messages.append({"role": "assistant", "content": final})
+
+if st.button("Clear conversation"):
+    st.session_state.messages          = []
+    st.session_state.agent_dataframes  = []
+    st.rerun()
+
+with st.expander("What this page demonstrates"):
+    st.markdown("""
+- **LangGraph `create_react_agent`**: wires tools into a think → call → think loop automatically
+- **Tool calling**: the agent decides which tool fits the question — SQL for structured data, RAG for transcript content
+- **Text-to-SQL**: Gemini writes BigQuery SQL from a natural language question, executes it, renders a chart
+- **Tool extensibility**: each `@tool` function could be a deployed Cloud Run endpoint instead of inline code —
+  the agent wouldn't know the difference. That's the production pattern.
+""")
