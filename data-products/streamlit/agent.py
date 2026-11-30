@@ -131,22 +131,25 @@ st.caption(
 if "messages" not in st.session_state:
     st.session_state.messages = []
 if "agent_dataframes" not in st.session_state:
-    st.session_state.agent_dataframes = []
+    st.session_state.agent_dataframes = []  # tracks SQL results this session for dedup
+
+def maybe_render_chart(df: pd.DataFrame) -> None:
+    """Render a bar chart only when the dataframe shape makes sense for one."""
+    numeric_cols = df.select_dtypes("number").columns.tolist()
+    str_cols     = df.select_dtypes("object").columns.tolist()
+    if len(df) > 1 and len(numeric_cols) == 1 and len(str_cols) == 1:
+        st.bar_chart(df.set_index(str_cols[0])[numeric_cols[0]])
+
 
 # render chat history
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
-
-# render any dataframes / charts produced this session
-for item in st.session_state.agent_dataframes:
-    with st.expander(f"Query result: {item['question']}", expanded=False):
-        st.code(item["sql"], language="sql")
-        st.dataframe(item["df"], width="stretch")
-        numeric_cols = item["df"].select_dtypes("number").columns.tolist()
-        str_cols     = item["df"].select_dtypes("object").columns.tolist()
-        if numeric_cols and str_cols:
-            st.bar_chart(item["df"].set_index(str_cols[0])[numeric_cols[0]])
+        if "df" in msg:
+            with st.expander("Query result", expanded=False):
+                st.code(msg["sql"], language="sql")
+                st.dataframe(msg["df"], width="stretch")
+            maybe_render_chart(msg["df"])
 
 if prompt := st.chat_input("Ask anything about AutoElite data or call transcripts..."):
     st.session_state.messages.append({"role": "user", "content": prompt})
@@ -185,7 +188,19 @@ if prompt := st.chat_input("Ask anything about AutoElite data or call transcript
             final = str(raw)
 
         st.markdown(final)
-        st.session_state.messages.append({"role": "assistant", "content": final})
+
+        # if the SQL tool ran, render the dataframe + chart inline
+        msg_record = {"role": "assistant", "content": final}
+        if st.session_state.agent_dataframes:
+            last = st.session_state.agent_dataframes[-1]
+            with st.expander("Query result", expanded=False):
+                st.code(last["sql"], language="sql")
+                st.dataframe(last["df"], width="stretch")
+            maybe_render_chart(last["df"])
+            msg_record["df"]  = last["df"]
+            msg_record["sql"] = last["sql"]
+
+        st.session_state.messages.append(msg_record)
 
 if st.button("Clear conversation"):
     st.session_state.messages          = []
