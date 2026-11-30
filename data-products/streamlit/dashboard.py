@@ -26,18 +26,16 @@ kpi = fetch(f"""
     SELECT
         COUNT(*)                             AS line_items,
         COUNT(DISTINCT order_id)             AS orders,
-        COUNT(DISTINCT customer_id)          AS customers,
         COUNT(DISTINCT rep_id)               AS reps,
         ROUND(SUM(line_total), 2)            AS total_revenue,
         ROUND(AVG(line_total), 2)            AS avg_order_value
     FROM `{MARTS}.fct_order_items`
 """).iloc[0]
 
-col1, col2, col3, col4 = st.columns(4)
-col1.metric("Line Items",      f"{int(kpi['line_items']):,}")
-col2.metric("Orders",          f"{int(kpi['orders']):,}")
-col3.metric("Customers",       f"{int(kpi['customers']):,}")
-col4.metric("Sales Reps",      f"{int(kpi['reps']):,}")
+col1, col2, col3 = st.columns(3)
+col1.metric("Line Items", f"{int(kpi['line_items']):,}")
+col2.metric("Orders",     f"{int(kpi['orders']):,}")
+col3.metric("Sales Reps", f"{int(kpi['reps']):,}")
 
 col5, col6 = st.columns(2)
 col5.metric("Total Revenue",   f"${kpi['total_revenue']:,.0f}")
