@@ -134,11 +134,11 @@ if "agent_dataframes" not in st.session_state:
     st.session_state.agent_dataframes = []  # tracks SQL results this session for dedup
 
 def maybe_render_chart(df: pd.DataFrame) -> None:
-    """Render a bar chart only when the dataframe shape makes sense for one."""
+    """Render a bar chart when there's at least one string col and one numeric col with >1 row."""
     numeric_cols = df.select_dtypes("number").columns.tolist()
     str_cols     = df.select_dtypes("object").columns.tolist()
-    if len(df) > 1 and len(numeric_cols) == 1 and len(str_cols) == 1:
-        st.bar_chart(df.set_index(str_cols[0])[numeric_cols[0]])
+    if len(df) > 1 and numeric_cols and str_cols:
+        st.bar_chart(df.set_index(str_cols[0])[numeric_cols[-1]])
 
 
 # render chat history
@@ -157,8 +157,12 @@ if prompt := st.chat_input("Ask anything about AutoElite data or call transcript
         st.markdown(prompt)
 
     with st.chat_message("assistant"):
-        agent    = get_agent()
-        response = agent.invoke({"messages": [("human", prompt)]})
+        agent = get_agent()
+        history = [
+            ("human" if m["role"] == "user" else "assistant", m["content"])
+            for m in st.session_state.messages
+        ]
+        response = agent.invoke({"messages": history})
 
         # show tool call steps
         steps = []
