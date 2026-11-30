@@ -12,12 +12,13 @@ from langgraph.prebuilt import create_react_agent
 
 PROJECT_ID  = "btibert-ba882-fall26"
 REGION      = "us-central1"
+LOCATION    = "global"
 MARTS       = f"{PROJECT_ID}.dev_autoelite_marts"
 EMBED_TABLE = f"`{PROJECT_ID}.dev_ai_datasets.call_transcript_embeddings`"
 EMBED_MODEL = "text-embedding-005"
 
 bq_client = bigquery.Client(project=PROJECT_ID)
-ai_client = genai.Client(vertexai=True, project=PROJECT_ID, location=REGION)
+ai_client = genai.Client(enterprise=True, project=PROJECT_ID, location=LOCATION)
 
 # Schema context handed to the SQL-writing tool so the model knows what exists
 MARTS_SCHEMA = """
