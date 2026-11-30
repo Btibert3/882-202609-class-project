@@ -162,17 +162,28 @@ if prompt := st.chat_input("Ask anything about AutoElite data or call transcript
         for msg in response["messages"]:
             role = getattr(msg, "type", "")
             if role == "tool":
-                steps.append(f"**Tool `{msg.name}` called** — result snippet: {str(msg.content)[:300]}…")
+                snippet = str(msg.content)[:300]
+                steps.append(f"**Tool called:** `{msg.name}`\n\n> {snippet}…")
             elif hasattr(msg, "tool_calls") and msg.tool_calls:
                 for tc in msg.tool_calls:
-                    steps.append(f"**Agent calling tool:** `{tc['name']}` with args `{tc['args']}`")
+                    steps.append(f"**Agent calling:** `{tc['name']}` with args `{tc['args']}`")
 
         if steps:
             with st.expander("Agent steps", expanded=False):
                 for s in steps:
                     st.markdown(s)
+                    st.divider()
 
-        final = response["messages"][-1].content
+        # content can be a string or a list of content blocks
+        raw = response["messages"][-1].content
+        if isinstance(raw, list):
+            final = " ".join(
+                block["text"] if isinstance(block, dict) else str(block)
+                for block in raw
+            )
+        else:
+            final = str(raw)
+
         st.markdown(final)
         st.session_state.messages.append({"role": "assistant", "content": final})
 
