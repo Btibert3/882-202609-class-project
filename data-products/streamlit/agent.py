@@ -6,7 +6,7 @@ import streamlit as st
 from google.cloud import bigquery
 from google import genai
 from google.genai import types
-from langchain_google_vertexai import ChatVertexAI
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.tools import tool
 from langgraph.prebuilt import create_react_agent
 
@@ -109,10 +109,10 @@ def search_transcripts(question: str) -> str:
 
 @st.cache_resource
 def get_agent():
-    llm = ChatVertexAI(
+    llm = ChatGoogleGenerativeAI(
         model="gemini-3.8-flash",
         project=PROJECT_ID,
-        location=REGION,
+        location=LOCATION,
     )
     return create_react_agent(llm, tools=[query_database, search_transcripts])
 
