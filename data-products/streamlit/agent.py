@@ -13,7 +13,7 @@ from langgraph.prebuilt import create_react_agent
 PROJECT_ID  = "btibert-ba882-fall26"
 REGION      = "us-central1"
 MARTS       = f"{PROJECT_ID}.dev_autoelite_marts"
-EMBED_TABLE = f"`{PROJECT_ID}.dev_autoelite_ai_datasets.call_transcript_embeddings`"
+EMBED_TABLE = f"`{PROJECT_ID}.dev_ai_datasets.call_transcript_embeddings`"
 EMBED_MODEL = "text-embedding-005"
 
 bq_client = bigquery.Client(project=PROJECT_ID)

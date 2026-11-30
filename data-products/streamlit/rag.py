@@ -9,7 +9,7 @@ PROJECT_ID     = "btibert-ba882-fall26"
 REGION         = "us-central1"
 EMBED_MODEL    = "text-embedding-005"
 GEN_MODEL      = "gemini-2.0-flash"
-EMBED_TABLE    = f"`{PROJECT_ID}.dev_autoelite_ai_datasets.call_transcript_embeddings`"
+EMBED_TABLE    = f"`{PROJECT_ID}.dev_ai_datasets.call_transcript_embeddings`"
 
 bq_client = bigquery.Client(project=PROJECT_ID)
 ai_client = genai.Client(vertexai=True, project=PROJECT_ID, location=REGION)
