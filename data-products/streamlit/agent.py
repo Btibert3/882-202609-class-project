@@ -141,7 +141,7 @@ for msg in st.session_state.messages:
 for item in st.session_state.agent_dataframes:
     with st.expander(f"Query result: {item['question']}", expanded=False):
         st.code(item["sql"], language="sql")
-        st.dataframe(item["df"], use_container_width=True)
+        st.dataframe(item["df"], width="stretch")
         numeric_cols = item["df"].select_dtypes("number").columns.tolist()
         str_cols     = item["df"].select_dtypes("object").columns.tolist()
         if numeric_cols and str_cols:

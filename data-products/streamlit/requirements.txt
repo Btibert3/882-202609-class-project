@@ -1,6 +1,7 @@
 streamlit
 google-cloud-bigquery
 google-cloud-bigquery[pandas]
+google-cloud-bigquery-storage
 google-genai
 pandas
 db-dtypes

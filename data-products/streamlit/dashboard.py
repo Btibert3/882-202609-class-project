@@ -108,7 +108,7 @@ with tab_orders:
         ORDER BY order_date DESC
         LIMIT 500
     """)
-    st.dataframe(df, use_container_width=True)
+    st.dataframe(df, width="stretch")
 
 # ── Products ──────────────────────────────────────────────────────────────────
 with tab_products:
@@ -135,7 +135,7 @@ with tab_products:
         st.caption("Average revenue per line item")
         st.bar_chart(prod.set_index("product_name")["avg_revenue"])
 
-    st.dataframe(prod, use_container_width=True)
+    st.dataframe(prod, width="stretch")
 
 # ── Reps ──────────────────────────────────────────────────────────────────────
 with tab_reps:
@@ -163,7 +163,7 @@ with tab_reps:
         st.caption("Avg order value per rep (top 20)")
         st.bar_chart(reps.set_index("rep_name")["avg_order_value"])
 
-    st.dataframe(reps, use_container_width=True)
+    st.dataframe(reps, width="stretch")
 
 # ── Geography ─────────────────────────────────────────────────────────────────
 with tab_geo:
@@ -190,7 +190,7 @@ with tab_geo:
         st.caption("Orders by state")
         st.bar_chart(geo.set_index("state")["orders"])
 
-    st.dataframe(geo, use_container_width=True)
+    st.dataframe(geo, width="stretch")
 
 # ------------------------------------------------------------------------------
 # Teaching notes
