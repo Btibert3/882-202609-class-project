@@ -56,7 +56,7 @@ Question: {question}
 
 SQL:"""
     resp = ai_client.models.generate_content(
-        model="gemini-2.0-flash", contents=prompt
+        model="gemini-3.8-flash", contents=prompt
     )
     sql = re.sub(r"```(?:sql)?|```", "", resp.text).strip()
 
@@ -109,7 +109,7 @@ def search_transcripts(question: str) -> str:
 @st.cache_resource
 def get_agent():
     llm = ChatVertexAI(
-        model="gemini-2.0-flash",
+        model="gemini-3.8-flash",
         project=PROJECT_ID,
         location=REGION,
     )

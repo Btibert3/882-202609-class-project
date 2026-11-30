@@ -8,7 +8,7 @@ from google.genai import types
 PROJECT_ID     = "btibert-ba882-fall26"
 REGION         = "us-central1"
 EMBED_MODEL    = "text-embedding-005"
-GEN_MODEL      = "gemini-2.0-flash"
+GEN_MODEL      = "gemini-3.8-flash"
 EMBED_TABLE    = f"`{PROJECT_ID}.dev_ai_datasets.call_transcript_embeddings`"
 
 bq_client = bigquery.Client(project=PROJECT_ID)
