@@ -33,11 +33,13 @@ kpi = fetch(f"""
     FROM `{MARTS}.fct_order_items`
 """).iloc[0]
 
-col1, col2, col3, col4, col5, col6 = st.columns(6)
-col1.metric("Line Items",      f"{kpi['line_items']:,}")
-col2.metric("Orders",          f"{kpi['orders']:,}")
-col3.metric("Customers",       f"{kpi['customers']:,}")
-col4.metric("Sales Reps",      f"{kpi['reps']:,}")
+col1, col2, col3, col4 = st.columns(4)
+col1.metric("Line Items",      f"{int(kpi['line_items']):,}")
+col2.metric("Orders",          f"{int(kpi['orders']):,}")
+col3.metric("Customers",       f"{int(kpi['customers']):,}")
+col4.metric("Sales Reps",      f"{int(kpi['reps']):,}")
+
+col5, col6 = st.columns(2)
 col5.metric("Total Revenue",   f"${kpi['total_revenue']:,.0f}")
 col6.metric("Avg Order Value", f"${kpi['avg_order_value']:,.0f}")
 
