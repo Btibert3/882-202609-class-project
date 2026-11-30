@@ -46,17 +46,18 @@ def vector_search(embedding: list[float], top_k: int = 5) -> list[dict]:
 
 def generate_answer(question: str, chunks: list[dict]) -> str:
     context = "\n\n---\n\n".join(
-        f"[Transcript {c['transcript_id']}]\n{c['transcript_text'][:2000]}"
+        f"[Transcript {c['transcript_id']}]\n{c['transcript_text'][:4000]}"
         for c in chunks
     )
-    prompt = f"""You are an analyst for AutoElite Motors.
-Answer the question below using ONLY the call transcript excerpts provided.
-If the transcripts don't contain enough information, say so.
+    prompt = f"""You are a sales analyst for AutoElite Motors reviewing call transcripts.
+Answer the question below using the transcript excerpts provided as your primary source.
+Be specific — quote or reference what reps and customers actually said where relevant.
+If the transcripts are only partially helpful, answer with what you can and note the limitation.
 
 ### Question
 {question}
 
-### Transcripts
+### Transcript Excerpts
 {context}
 
 ### Answer
